@@ -1,0 +1,49 @@
+---
+- name: Install and configure Nginx web server
+  hosts: web1
+  become: true
+
+  vars:
+    webserver_name: web1
+
+  tasks:
+
+    - name: Update package cache
+      apt:
+        update_cache: yes
+
+    - name: Install Nginx package
+      apt:
+        name: nginx
+        state: present
+
+    - name: Create index.html
+      copy:
+        dest: /var/www/html/index.html
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Web Server</title>
+          </head>
+          <body>
+            <h1>Welcome to {{ webserver_name }}</h1>
+            <p>This page was created using Ansible.</p>
+          </body>
+          </html>
+
+    - name: Start and enable Nginx
+      sysvinit:
+        name: nginx
+        enabled: yes
+        state: started
+
+    - name: Verify Nginx web server
+      uri:
+        url: http://localhost:80
+        status_code: 200
+      register: result
+
+    - name: Display verification
+      debug:
+        msg: "Nginx running on {{ webserver_name }}. HTTP status: {{ result.status }}"
