@@ -81,15 +81,51 @@ Palvelimen vastauksesta selvisi, että se valitsi salausmenetelmäksi `TLS_AES_1
 
 # Osa 3
 
-Docker kontti käynnistettiin porttiin `8081`, koska portti `8080` oli jo käytössä. Sen jälkeen verkkoliikenne kaapattiin Wiresharkin "Adapter for loopback traffic capture" -sovittimella. Selaimella avattiin sitten `http://localhost:8081` ja kirjauduttiin aiemmin asettamalla käyttäjätunnuksella ja salasanalla.
+## Docker-kontin käynnistäminen
 
-Näyttösuodattimella
+Aluksi luotiin `~/site`-hakemisto ja sinne `index.html`-tiedosto seuraavilla komennoilla:
+
+```bash
+mkdir -p ~/site
+echo "<h1>Week05 HTTP Basic Auth</h1>" > ~/site/index.html
+```
+Seuraavaksi Docker kontti käynnistettiin:
+
+```bash
+docker run -d --name week05-auth -e AUTH_USER=tllabra -e AUTH_PASS=Testi12345 -v "$HOME/site:/var/www" -p 8081:80 tjarvenpaa/basic_auth
+```
+Kontti käynnistettiin porttiin `8081`, koska portti `8080` oli jo käytössä. Komennossa `AUTH_USER` ja `AUTH_PASS` määrittävät harjoituksessa käytettävät kirjautumistunnukset. `-v` liittää paikallisen `~/site`-hakemiston kontin `/var/www`-hakemistoon ja `-p 8081:80` ohjaa liikenteen paikallisesta portista 8081 kontin porttiin 80.
+
+## Verkkoliikenteen kaappaus
+
+Liikenne kaapattiin Windowsissa Wiresharkilla käyttäen `Adapter for loopback traffic capture` -verkkosovitinta. Tässä harjoituksessa ei nyt käytetty tcpdumpia, vaan kaappaus tehtiin suoraan Wiresharkilla.
+
+Kaappauksen käynnistämisen jälkeen selaimessa avattiin osoite `http://localhost:8081` ja kirjauduttiin kontille määritetyillä harjoitustunnuksilla. Tämän jälkeen kaappaus pysäytettiin.
+
+## Liikenteen suodatus ja tunnusten etsiminen
+
+Ensimmäisenä liikennettä rajattiin näyttösuodattimella:
+
+```text
+tcp.port == 8081
+```
+Suodattimella voitiin tarkastella Docker-kontin porttiin 8081 liittyvää liikennettä.
+
+Seuraavaksi käytettiin näyttösuodatinta:
 
 ```text
 http.authorization
 ```
-löytyi HTTP-pyyntö, jonka `Authorization: Basic`-kentästä löytyi asetetut tunnukset. Kyseinen näyttösuodatin siis näyttää HTTP-pyynnöt joissa on Authorization-otsake. Wiresharkin paketin tarkemmista tiedoista löytyi `Credentials`-kenttä, missä tunnukset näkyvät.
+Tämä suodatin näytti HTTP-pyynnöt, joissa esiintyy `Authorization`-otsake.
+
+Suodatuksella löytyi `GET`-pyyntö, jonka tarkemmista tiedoista löytyi `Authorization: Basic` -kenttä. Wiresharkin `Credentials`-kentässä näkyivät käyttäjätunnus ja salasana.
+
+Kaappauksessa näkyivät myös HTTP-vastaukset `401 Unauthorized` ja `200 OK`. Ensimmäinen tarkoittaa, että palvelin vaatii tunnistautumista, ja jälkimmäinen kertoo pyynnön onnistumisesta.
 
 ![Kaappaus](images/wireshark9.png)
 
-HTTP Basic Authentication -tunnukset välitetään Basic64-koodattuina, joten ne voidaan lukea salaamattomasta HTTP-liikenteestö. Basic64 itsessään ei ole salausmenetelmä.
+## Havainnot
+
+HTTP Basic Authentication välittää tunnistautumistiedot Base64-koodattuina. Base64 ei kuitenkaan ole salausmenetelmä, joten tunnukset voidaan selvittää salaamattomasta HTTP-liikenteestä.
+
+Harjoitus osoitti, miksi kirjautumistietojen välittämisessä tulee käyttää suojattua HTTPS-yhteyttä.
